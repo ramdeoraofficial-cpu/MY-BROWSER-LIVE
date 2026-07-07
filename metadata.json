@@ -1,0 +1,6 @@
+{
+  "name": "मेरा अपना ब्राउज़र",
+  "description": "एक कस्टमाइज़ेबल वेब ब्राउज़र जहाँ आप अपने पसंदीदा ऐप्स और गेम्स को एक ही जगह सुरक्षित रख सकते हैं।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

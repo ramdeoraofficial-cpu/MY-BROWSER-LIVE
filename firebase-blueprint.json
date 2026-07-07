@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "App": {
+      "title": "App",
+      "description": "Represents a browser bookmark app or a game in the browser store",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "icon": { "type": "string" },
+        "color": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "htmlContent": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "url", "icon", "color"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Represents a user profile in the browser system",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" }
+      },
+      "required": ["email"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A saved browser bookmark",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "folderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "url"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "A folder to group saved bookmarks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "PermissionRequest": {
+      "title": "PermissionRequest",
+      "description": "A request for permissions sent to the browser admin (Ram)",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["publish_app", "delete_app", "publish_game", "delete_game"] },
+        "appName": { "type": "string" },
+        "appUrl": { "type": "string" },
+        "appId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reason": { "type": "string" },
+        "adminReason": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "status", "requestedAt"]
+    },
+    "CompilerState": {
+      "title": "CompilerState",
+      "description": "Persistent code, selected language, and updates for the active workspace",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "languageId": { "type": "string" }
+      },
+      "required": ["code", "languageId"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Represents the user's custom aesthetic persona and identity",
+      "type": "object",
+      "properties": {
+        "codename": { "type": "string" },
+        "emoji": { "type": "string" },
+        "color": { "type": "string" },
+        "title": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["codename", "emoji", "color", "title"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Represents a saved interactive AI chat session with full history",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": { "type": "string" },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["title", "messages"]
+    }
+  },
+  "firestore": {
+    "apps": {
+      "schema": "App",
+      "description": "Top-level collection for shared applications and games"
+    },
+    "permission_requests": {
+      "schema": "PermissionRequest",
+      "description": "Collection of browser admin permission requests"
+    },
+    "users": {
+      "schema": "User",
+      "description": "Collection of user document structures"
+    },
+    "users/{userId}/apps": {
+      "schema": "App",
+      "description": "User-specific cloned/local applications"
+    },
+    "users/{userId}/bookmarks": {
+      "schema": "Bookmark",
+      "description": "User-specific saved web page bookmarks"
+    },
+    "users/{userId}/folders": {
+      "schema": "Folder",
+      "description": "User-specific bookmark directories"
+    },
+    "users/{userId}/compiler": {
+      "schema": "CompilerState",
+      "description": "User-specific persistent compiler workspace state"
+    },
+    "users/{userId}/profile": {
+      "schema": "UserProfile",
+      "description": "User-specific aesthetic identity profile"
+    },
+    "users/{userId}/chats": {
+      "schema": "ChatSession",
+      "description": "User-specific persistent AI assistant chat sessions"
+    }
+  }
+}

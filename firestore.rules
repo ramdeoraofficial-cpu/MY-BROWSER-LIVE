@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+             request.auth.token.email == 'ramdeoraofficial@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidApp(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.url is string && data.url.size() <= 2000 &&
+             data.icon is string && data.icon.size() <= 50 &&
+             data.color is string && data.color.size() <= 100 &&
+             (!data.keys().hasAll(['logoUrl']) || (data.logoUrl is string && data.logoUrl.size() <= 2000)) &&
+             (!data.keys().hasAll(['htmlContent']) || (data.htmlContent is string && data.htmlContent.size() <= 5000000));
+    }
+
+    function isValidBookmark(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.url is string && data.url.size() > 0 && data.url.size() <= 2000 &&
+             (!data.keys().hasAll(['folderId']) || (data.folderId is string && data.folderId.size() <= 128));
+    }
+
+    function isValidFolder(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100;
+    }
+
+    function isValidCompilerState(data) {
+      return data.code is string && data.languageId is string;
+    }
+
+    function isValidChat(data) {
+      return data.title is string && data.title.size() <= 300 &&
+             data.messages is list &&
+             (!data.keys().hasAll(['updatedAt']) || data.updatedAt is int);
+    }
+
+    function isValidUserProfile(data) {
+      return data.codename is string && data.codename.size() > 0 && data.codename.size() <= 100 &&
+             data.emoji is string && data.emoji.size() > 0 && data.emoji.size() <= 10 &&
+             data.color is string && data.color.size() > 0 && data.color.size() <= 100 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             (!data.keys().hasAll(['updatedAt']) || data.updatedAt is int);
+    }
+
+    function isValidPermissionRequest(data) {
+      return data.type is string && data.type in ['publish_app', 'delete_app', 'publish_game', 'delete_game'] &&
+             data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+             (!data.keys().hasAll(['appName']) || (data.appName is string && data.appName.size() <= 100)) &&
+             (!data.keys().hasAll(['appUrl']) || (data.appUrl is string && data.appUrl.size() <= 2000)) &&
+             (!data.keys().hasAll(['appId']) || (data.appId is string && data.appId.size() <= 128)) &&
+             (!data.keys().hasAll(['reason']) || (data.reason is string && data.reason.size() <= 1000)) &&
+             (!data.keys().hasAll(['adminReason']) || (data.adminReason is string && data.adminReason.size() <= 1000));
+    }
+
+    // Top-Level: shared apps gallery
+    match /apps/{appId} {
+      allow read: if true;
+      
+      // Allow creation with valid format
+      allow create: if isValidApp(incoming()) && (incoming().createdAt == request.time);
+      
+      // Allow updates/deletes if creator or admin
+      allow update: if isAdmin() || (
+        isValidApp(incoming()) && (
+          (existing().creatorUid != null && existing().creatorUid == request.auth.uid) || 
+          (existing().creatorEmail != null && existing().creatorEmail == request.auth.token.email)
+        )
+      );
+
+      allow delete: if isAdmin() || (
+        (existing().creatorUid != null && existing().creatorUid == request.auth.uid) || 
+        (existing().creatorEmail != null && existing().creatorEmail == request.auth.token.email)
+      );
+    }
+
+    // Top-Level: permission requests
+    match /permission_requests/{requestId} {
+      // Only Admin can list/view pending requests to secure against scraping
+      allow read, list: if isAdmin();
+      
+      // Anyone can submit a permission request
+      allow create: if isValidPermissionRequest(incoming()) && 
+                       incoming().status == 'pending' && 
+                       incoming().requestedAt == request.time;
+      
+      // Admin can update permission request (approve or reject)
+      allow update: if isAdmin() && 
+                       isValidPermissionRequest(incoming()) && 
+                       incoming().status in ['approved', 'rejected'] && 
+                       incoming().resolvedAt == request.time && 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolvedAt', 'adminReason']);
+                       
+      // Admin can delete permission requests if needed
+      allow delete: if isAdmin();
+    }
+
+    // Top-Level: users collection (with subcollections)
+    match /users/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+
+      match /bookmarks/{bookmarkId} {
+        allow read: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+        allow create: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidBookmark(incoming()) && incoming().createdAt == request.time;
+        allow update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidBookmark(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+
+      match /folders/{folderId} {
+        allow read: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+        allow create: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidFolder(incoming()) && incoming().createdAt == request.time;
+        allow update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidFolder(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+      
+      match /apps/{appId} {
+        allow read: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+        allow create: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidApp(incoming()) && incoming().createdAt == request.time;
+        allow update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidApp(incoming()) && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+
+      match /compiler/{stateId} {
+        allow read: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+        allow create, update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidCompilerState(incoming());
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+
+      match /profile/{profileDocId} {
+        allow read: if true;
+        allow create, update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidUserProfile(incoming());
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+
+      match /chats/{chatId} {
+        allow read: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+        allow create, update: if (isOwner(userId) || userId.matches('^guest_.*')) && isValidChat(incoming());
+        allow delete: if isOwner(userId) || isAdmin() || userId.matches('^guest_.*');
+      }
+    }
+  }
+}
